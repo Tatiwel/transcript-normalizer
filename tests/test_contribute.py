@@ -7,7 +7,7 @@ import yaml
 
 from transcript_normalizer import contribute
 from transcript_normalizer.cli import main
-from transcript_normalizer.core.pack import Learned, save_learned
+from transcript_normalizer.core.pack import Learned, load_learned, save_learned
 from transcript_normalizer.runs import BUNDLED_PACKS
 
 from .fetch_fakes import LINK
@@ -116,3 +116,50 @@ def test_the_menu_offers_to_contribute_after_a_review(tmp_path, monkeypatch, cap
     assert "Contribute what you taught the tool? [y/N]" in out
     assert "  + variant   Klabine -> Klabin" in out
     assert len(urls) == 1 and list((tmp_path / "contributions").glob("*.yaml"))
+
+
+# ------------------------------------------------------------------ only what is new (D-107)
+
+
+def entries(path):
+    return [(e["term"], e["form"], e["decision"]) for e in yaml.safe_load(path.read_text(encoding="utf-8"))["entries"]]
+
+
+def test_a_second_contribution_offers_only_what_is_new(tmp_path, monkeypatch, capsys):
+    teach(tmp_path)
+    propose(tmp_path, monkeypatch, "y")
+    layer = tmp_path / "packs" / "financas-ptbr.learned.yaml"
+    learned = load_learned(layer).confirm("EBITDA", "ebista", decided="2026-10-04")
+    # The same form with another answer is new too.
+    save_learned(learned.forget("Klabinha", "Klabin").confirm("Klabin", "Klabinha", decided="2026-10-04"), layer)
+    capsys.readouterr()
+    code, urls = propose(tmp_path, monkeypatch, "y")
+    out = capsys.readouterr().out
+    assert code == 0 and len(urls) == 1
+    assert "(2), from" in out and "2 offered before are left out" in out
+    first, second = sorted((tmp_path / "contributions").glob("*.yaml"), key=lambda p: (len(p.name), p.name))
+    assert len(entries(first)) == 3  # the same day: kept, not written over
+    assert sorted(entries(second)) == [("EBITDA", "ebista", "variant"), ("Klabin", "Klabinha", "variant")]
+
+
+def test_nothing_new_says_so_and_all_offers_it_again(tmp_path, monkeypatch, capsys):
+    teach(tmp_path)
+    propose(tmp_path, monkeypatch, "y")
+    code, urls = propose(tmp_path, monkeypatch, "y")
+    assert code == 0 and urls == []
+    assert "nothing new to contribute: the 3" in capsys.readouterr().out
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    monkeypatch.setattr(contribute.webbrowser, "open", lambda url: urls.append(url) or True)
+    assert main(["pack", "propose", "--all"]) == 0
+    assert len(urls) == 1 and "saber se" in urllib.parse.unquote_plus(urls[0])
+
+
+def test_other_files_in_contributions_are_not_offers(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    teach(tmp_path)
+    folder = tmp_path / "contributions"
+    folder.mkdir()
+    (folder / "financas-ptbr-0.4.1.yaml").write_text("version: 0.4.1\nterms: []\n", encoding="utf-8")
+    (folder / "financas-ptbr-0.4.1-diff.yaml").write_text("pack: financas-ptbr\nadded: []\n", encoding="utf-8")
+    (folder / "financas-ptbr-broken.yaml").write_text("a: [", encoding="utf-8")
+    assert len(contribute.new_items(BUNDLED)) == 3

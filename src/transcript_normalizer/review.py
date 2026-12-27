@@ -17,15 +17,12 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .core.pack import Learned
+from .core.pack import Learned, text_key
 from .core.standoff import BAND_HIGH, KIND_CORRECTION, QUESTION_BANDS, Annotation, in_band
 from .core.text import Transcript
 
-#: The answers, as cli's outcomes record them (D-019, D-020; `o` is D-073;
-#: `c`, D-086, is "only in this video" saved for every video with a context).
-YES, LOCAL, ALIAS, NO, LATER, CONTEXT = "y", "o", "l", "n", "s", "c"
-#: D-086: how many of the run's terms the context question offers.
-CONTEXT_CHOICES = 5
+#: The answers, as cli's outcomes record them (D-019, D-020; `o` is D-073).
+YES, LOCAL, ALIAS, NO, LATER = "y", "o", "l", "n", "s"
 
 #: D-073: beside the run's annotations.json.
 LOCAL_FILE = "local-decisions.yaml"
@@ -40,7 +37,8 @@ def form(annotation: Annotation) -> str:
 
 @dataclass(frozen=True)
 class Stop:
-    """One pending form of one term, and every place it occurs, in order."""
+    """One pending form of one term, and every place it occurs, in order.
+    `form` is as first written; `Clabinha` and `clabinha` are one form (D-106)."""
 
     term: str
     form: str
@@ -48,11 +46,12 @@ class Stop:
 
 
 def stops(annotations: list[Annotation]) -> list[Stop]:
-    """D-072: one stop per (term, form) asked about, by its first occurrence."""
+    """D-072: one stop per (term, form) asked about, by its first occurrence.
+    D-106: forms that differ only in case are one, as the learned layer keeps them."""
     by_pair: dict[tuple[str, str], list[Annotation]] = {}
     for a in sorted(in_band(annotations, QUESTION_BANDS), key=lambda a: (a.start, a.end)):
-        by_pair.setdefault((a.term, form(a)), []).append(a)
-    return [Stop(term, text, tuple(found)) for (term, text), found in by_pair.items()]
+        by_pair.setdefault((a.term, text_key(form(a))), []).append(a)
+    return [Stop(term, form(found[0]), tuple(found)) for (term, _), found in by_pair.items()]
 
 
 # ------------------------------------------------------------------ context
@@ -117,15 +116,22 @@ def context(transcript: Transcript, stop: Stop) -> Context:
 # ------------------------------------------------------------------ the stops
 
 
-def choices(term: str):
+def choices(term: str, text: str):
+    """D-106: each answer with what decides it: whether the form can ever be
+    another word. That is all that separates the first two."""
     from .prompts import Option
 
     return [
-        Option(f"Yes: this is {term} (fix it from now on)", value=YES),
-        Option("Yes, but only in this video", value=LOCAL),
-        Option(f"This is {term}, said that way (recognise it, keep the text)", value=ALIAS),
-        Option(f"No: this is not {term}", value=NO),
-        Option("Decide later", "nothing is saved for it", value=LATER),
+        Option("Yes, in every video", f"«{text}» is never another word", value=YES,
+               help=f"the recognizer garbled {term}: fixed from now on, in this video and the next ones"),
+        Option("Yes, but only in this video", f"«{text}» can also be another word", value=LOCAL,
+               help=f"it is {term} here, but the same letters may mean something else in another video, "
+                    "where it is asked again"),
+        Option(f"It is {term}, said that way", "keep the text as it is", value=ALIAS,
+               help="a plural, a ticker, a nickname: recognised from now on, never changed"),
+        Option(f"No: this is not {term}", "never asked again, in any video", value=NO,
+               help=f"«{text}» is not {term} here nor in the next videos"),
+        Option("Decide later", "nothing is saved; asked again next time", value=LATER),
     ]
 
 
@@ -152,34 +158,15 @@ class Answers:
 
     given: dict[tuple[str, str], str] = field(default_factory=dict)
     ended: bool = False  # Back or Ctrl+C before the last stop
-    contexts: dict[tuple[str, str], tuple[str, ...]] = field(default_factory=dict)  # D-086
 
     def of(self, value: str) -> list[tuple[str, str]]:
         return [pair for pair, answer in self.given.items() if answer == value]
 
 
-def ask_context(stop: Stop, offered) -> tuple[str, ...]:
-    """D-086: after "only in this video", once: the same answer for every video,
-    but only where one of the run's terms appears. Enter keeps it local."""
-    from . import prompts
-    from .prompts import Option
-
-    terms = [t for t in offered if t != stop.term][:CONTEXT_CHOICES]
-    if not terms:
-        return ()
-    picked = prompts.multi_select(
-        "Save it for every video, but only when one of these terms appears?",
-        [Option(t, value=t) for t in terms],
-        hint="terms found in this video; Enter keeps it for this video only",
-    )
-    return tuple(picked or ())
-
-
-def ask_stops(transcript: Transcript, all_stops: list[Stop], offered=()) -> Answers:
+def ask_stops(transcript: Transcript, all_stops: list[Stop]) -> Answers:
     """D-072: the stops, one question each. Back (or Ctrl+C) ends them; what
     is left is for later. A form taken as one term is not asked again for
-    another (its later occurrences took the answer already). `offered`: the
-    run's terms, most frequent first, for D-086's context question."""
+    another (its later occurrences took the answer already)."""
     from . import prompts
 
     answers = Answers()
@@ -187,26 +174,21 @@ def ask_stops(transcript: Transcript, all_stops: list[Stop], offered=()) -> Answ
     remaining = [s for s in all_stops]
     try:
         for number, stop in enumerate(remaining, 1):
-            if stop.form in taken:
+            if text_key(stop.form) in taken:
                 continue
             show_stop(number, len(remaining), stop, context(transcript, stop))
             answer = prompts.select(
                 f"Is «{stop.form}» {stop.term}?",
-                choices(stop.term),
+                choices(stop.term, stop.form),
                 hint="Enter decides later; b ends the review here",
                 default=LATER,
             )
             if answer is None:
                 answers.ended = True
                 break
-            if answer == LOCAL:
-                terms = ask_context(stop, offered)
-                if terms:
-                    answer = CONTEXT
-                    answers.contexts[(stop.term, stop.form)] = terms
             answers.given[(stop.term, stop.form)] = answer
-            if answer in (YES, LOCAL, ALIAS, CONTEXT):
-                taken.add(stop.form)
+            if answer in (YES, LOCAL, ALIAS):
+                taken.add(text_key(stop.form))
     except KeyboardInterrupt:
         answers.ended = True
     return answers
@@ -219,7 +201,6 @@ def summary_lines(answers: Answers, total: int) -> list[str]:
     lines = []
     remembered = (
         [f"{f} → {t}" for t, f in answers.of(YES)]
-        + [f"{f} → {t} (only with {', '.join(answers.contexts[(t, f)])})" for t, f in answers.of(CONTEXT)]
         + [f"{f} (as said) = {t}" for t, f in answers.of(ALIAS)]
     )
     if remembered:
@@ -237,8 +218,6 @@ def apply(answers: Answers, learned: Learned) -> tuple[Learned, list[tuple[str, 
     for (term, text), answer in answers.given.items():
         if answer == YES:
             learned = learned.confirm(term, text)
-        elif answer == CONTEXT:
-            learned = learned.confirm(term, text, context=answers.contexts[(term, text)])
         elif answer == ALIAS:
             learned = learned.alias(term, text)
         elif answer == NO:
@@ -277,15 +256,28 @@ LOCAL_HEADER = (
 
 def write_local(run: Path, pairs: list[tuple[str, str]]) -> Path | None:
     """Add `pairs` to the run's local decisions; None when there is nothing to add."""
-    import yaml
-
     known = read_local(run)
     merged = known + [p for p in pairs if p not in known]
     if merged == known:
         return None
+    return save_local(run, merged)
+
+
+def forget_local(run: Path, term: str, text: str) -> None:
+    """D-108: take back an "only in this video"; an emptied file is removed."""
+    kept = [(t, f) for t, f in read_local(run) if not (t == term and text_key(f) == text_key(text))]
+    if kept:
+        save_local(run, kept)
+    else:
+        local_path(run).unlink(missing_ok=True)
+
+
+def save_local(run: Path, pairs: list[tuple[str, str]]) -> Path:
+    import yaml
+
     path = local_path(run)
     body = yaml.safe_dump(
-        {"decisions": [{"form": f, "term": t} for t, f in merged]}, allow_unicode=True, sort_keys=False
+        {"decisions": [{"form": f, "term": t} for t, f in pairs]}, allow_unicode=True, sort_keys=False
     )
     path.write_text(LOCAL_HEADER + body, encoding="utf-8")
     return path
@@ -293,13 +285,14 @@ def write_local(run: Path, pairs: list[tuple[str, str]]) -> Path | None:
 
 def apply_local(annotations: list[Annotation], pairs: list[tuple[str, str]]) -> list[Annotation]:
     """D-073: a form decided for this run is applied here, as a high-band
-    correction with rule `local`, wherever it was found for that term."""
+    correction with rule `local`, wherever it was found for that term, in
+    either case (D-106)."""
     if not pairs:
         return annotations
-    wanted = set(pairs)
+    wanted = {(term, text_key(text)) for term, text in pairs}
     return [
         replace(a, band=BAND_HIGH, rule=RULE_LOCAL, kind=KIND_CORRECTION)
-        if a.band != BAND_HIGH and (a.term, form(a)) in wanted
+        if a.band != BAND_HIGH and (a.term, text_key(form(a))) in wanted
         else a
         for a in annotations
     ]

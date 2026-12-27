@@ -1109,6 +1109,30 @@ The README was text from top to bottom. It now leads with what the tool does, a 
 
 Drawing it showed the first screen saying the keys twice, once as "Keyboard: …" and again beside the question. The first screen no longer says them; the question does, as every question does.
 
+## D-106 The review says what decides an answer, and asks once (amends D-072, D-086)
+
+The owner reviewed five videos on 2026-12-27 and could not tell what the answers were for. The log shows it. `clabinha` and `Calabin`, which are never another word, were answered "only in this video", so the next video asked about them again; `emitida`, an ordinary word that stood for EBITDA in "15% do payout sobre esse emitida", was answered "No".
+
+**The criterion is in the option.** What separates "every video" from "only in this video" is one thing: whether the form can ever be another word. Each option now carries it: "Yes, in every video: «clabinha» is never another word", "Yes, but only in this video: «clabinha» can also be another word", "No: this is not Klabin: never asked again, in any video", "Decide later: nothing is saved; asked again next time". The tool does not guess which: its list of ordinary words has 105 entries and `emitida` is not one, so a guess would be wrong exactly where it matters.
+
+**The context question leaves the review.** After "only in this video", D-086 asked "Save it for every video, but only when one of these terms appears?", offering the run's five most frequent terms. Those say what the video is about, not when the form means the term: for `preço tit` it offered Klabin, dividendo, payout, bilhão and EBITDA, and in a finance pack picking `dividendo` is nearly "every video". A context is worth having when it is specific (`Ox` with CAPEX), which is a pack editor's decision, measured on a silence run; it stays in `pack add-term --context` and in the menu's Add a term and Edit a term. A context already in a learned layer still applies.
+
+**One question per form, whatever its case.** `Clabinha` and `clabinha` were two stops, though the learned layer keeps them as one entry and matches either. Stops, `--confirm`, pending.txt, the counters and the run's local decisions now treat them as one, by the same comparison the learned layer uses.
+
+## D-107 A contribution offers only what was not offered before (amends D-056)
+
+The learned layer only grows, and `pack propose` offered all of it every time. After five reviews in one day the packs repository had issues of 18, 19, 25 and 35 entries, each inside the next.
+
+What an earlier contribution offered is now left out, and the count left out is said. The record is what was already on disk, the files in `contributions/`, so there is no new state to keep, and the contributions made before this release count. For that a file is never written over: a second one on the same day is `<pack>-<date>-2.yaml`. An entry is the term, the form, the decision and the context together, so a changed answer is new. The menu asks "Contribute what you taught the tool?" only when there is something new.
+
+The tool cannot know whether an issue it opened was submitted. `pack propose --all` offers everything again, for one that was not.
+
+## D-108 An answer can be taken back
+
+"A wrong answer is remembered" was true, and the way back was to edit `packs/<pack>.learned.yaml` by hand. A "No" also wins over a later "only in this video", since a rejected form is never proposed, so a wrong "No" could not be fixed by answering again.
+
+`pack forget` lists the answers, those of the learned layer and each run's own (D-073), newest first; `pack forget <form>` removes one, as if it had never been asked, with `--term` or `--run <id>` when the form has more than one answer, which it refuses to guess. In the menu: Packs → Undo an answer, any number at once, offered only when there is an answer. Nothing else changes until the run is normalized again, which it says: then the form is found again and the review asks. What was already contributed is not withdrawn; a new answer is offered as new (D-107).
+
 ## Open, not yet decided
 
 - Calibration of the two thresholds of D-011.

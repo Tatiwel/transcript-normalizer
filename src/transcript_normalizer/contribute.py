@@ -7,6 +7,9 @@ and decision; never the transcript), and on a yes writes it to
 `contributions/<pack>-<date>.yaml` and opens a prefilled issue on the packs
 repository (D-055), where the pack's maintainers decide. Nothing is sent by the
 tool itself: the issue is the user's to submit.
+
+D-107: what an earlier contribution already offered is left out, read from the
+files in `contributions/`; `--all` offers it again.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from .core.pack import Learned, load_learned, load_pack
+from .core.pack import Learned, load_learned, load_pack, text_key
 from .runs import base_dir, default_pack, installed_packs, learned_file
 from .registry import REPOSITORY
 
@@ -68,6 +71,43 @@ def items(pack_path: Path, learned: Learned | None = None) -> list[Item]:
     ]
     out += [Item(r.term, r.text, REJECTED, r.decided) for r in learned.rejected]
     return out
+
+
+def _key(term, form, decision, context) -> tuple:
+    return str(term), text_key(str(form)), str(decision), tuple(context or ())
+
+
+def offered_before(name: str) -> set[tuple]:
+    """D-107: what the files in `contributions/` say was offered for this pack.
+    A whole pack or a copy's changes (D-067, D-069) have no `entries`."""
+    out = set()
+    for path in (base_dir() / CONTRIBUTIONS_DIR).glob(f"{name}-*.yaml"):
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        if isinstance(data, dict) and data.get("pack") == name:
+            out |= {
+                _key(e.get("term"), e.get("form"), e.get("decision"), e.get("context"))
+                for e in data.get("entries") or [] if isinstance(e, dict)
+            }
+    return out
+
+
+def new_items(pack_path: Path) -> list[Item]:
+    """D-107: `items`, without what was offered before. A changed answer is new."""
+    before = offered_before(pack_path.stem)
+    return [i for i in items(pack_path) if _key(i.term, i.form, i.decision, i.context) not in before]
+
+
+def contribution_path(name: str, today: str) -> Path:
+    """`contributions/<pack>-<date>.yaml`, then `-2`, `-3`: an earlier one is
+    the record of what was offered, so it is never written over (D-107)."""
+    folder = base_dir() / CONTRIBUTIONS_DIR
+    path, n = folder / f"{name}-{today}.yaml", 2
+    while path.exists():
+        path, n = folder / f"{name}-{today}-{n}.yaml", n + 1
+    return path
 
 
 def contribution_yaml(name: str, version: str, found: list[Item], today: str) -> str:
@@ -308,11 +348,20 @@ def run_propose(args) -> int:
     if not found:
         print(f"nothing to contribute: {layer} has nothing the pack {name} does not already have")
         return 0
+    fresh = found if args.all else new_items(pack_path)
+    left_out = len(found) - len(fresh)
+    if not fresh:
+        print(f"nothing new to contribute: the {left_out} that {name} does not have were offered before; "
+              "--all offers them again")
+        return 0
+    found = fresh
 
     version = load_pack(pack_path, learned=Learned()).version
     print(f"What would be contributed to {name} {version} ({len(found)}), from {layer}:")
     for item in found:
         print(item.line())
+    if left_out:
+        print(f"{left_out} offered before are left out; `pack propose --all` includes them.")
     print("Only these lines are sent: the term, the form and your decision, never the transcript.")
     if not prompts.confirm("Contribute these?", default=False):
         print("nothing written.")
@@ -320,7 +369,7 @@ def run_propose(args) -> int:
 
     today = date.today().isoformat()
     text = contribution_yaml(name, version, found, today)
-    path = base_dir() / CONTRIBUTIONS_DIR / f"{name}-{today}.yaml"
+    path = contribution_path(name, today)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     print(f"written to {path}")
@@ -345,5 +394,9 @@ def add_arguments(commands) -> None:
     proposing.add_argument(
         "--whole", metavar="NAME",
         help="propose the whole pack instead, as a new pack or an update",
+    )
+    proposing.add_argument(
+        "--all", action="store_true",
+        help="include what an earlier contribution offered, e.g. one whose issue was never submitted",
     )
     proposing.set_defaults(run=run_propose)

@@ -26,7 +26,7 @@ from pathlib import Path
 
 from .core.fit import MIN_FIT_TERMS, fits, fitting_terms
 from .core.matcher import find_annotations, resolve_overlaps
-from .core.pack import EngineTooOld, Learned, Pack, load_pack, save_learned
+from .core.pack import EngineTooOld, Learned, Pack, load_pack, save_learned, text_key
 from .core.render import render_normalized
 from .core.standoff import (
     BAND_ASK,
@@ -206,11 +206,13 @@ def confirm_groups(annotations: list[Annotation]) -> list[tuple[str, list[Annota
 
 
 def variant_groups(group: list[Annotation]) -> list[tuple[str, list[Annotation]]]:
-    """One entry per observed form, busiest first, then alphabetically (D-019)."""
+    """One entry per observed form, as first written, busiest first, then
+    alphabetically (D-019). Forms that differ only in case are one (D-106)."""
     by_form: dict[str, list[Annotation]] = defaultdict(list)
     for a in group:
-        by_form[form(a)].append(a)
-    return sorted(by_form.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        by_form[text_key(form(a))].append(a)
+    forms = [(form(found[0]), found) for found in by_form.values()]
+    return sorted(forms, key=lambda kv: (-len(kv[1]), kv[0]))
 
 
 def occurrences(count: int) -> str:
@@ -248,10 +250,11 @@ def pending_text(
     Returns the text and how many variants it lists.
     """
     blocks, count = [], 0
+    answered = {(term, text_key(text)): answer for (term, text), answer in (outcomes or {}).items()}
     for term, group in confirm_groups(annotations):
         lines = []
         for variant, found in variant_groups(group):
-            answer = None if outcomes is None else outcomes.get((term, variant))
+            answer = answered.get((term, text_key(variant)))
             if answer is None:
                 tag = NEVER_ASKED  # no --confirm, or the loop was interrupted first
             elif answer.startswith("s"):
@@ -411,9 +414,7 @@ def review_forms(
     if not all_stops:
         print("nothing to confirm.")
         return session
-    # D-086: the terms this run found for sure, most frequent first.
-    found = Counter(a.term for a in annotations if a.band == BAND_HIGH)
-    answers = review.ask_stops(transcript, all_stops, [t for t, _ in found.most_common()])
+    answers = review.ask_stops(transcript, all_stops)
     session.outcomes = {pair: answer for pair, answer in answers.given.items()}
     decided = {pair: a for pair, a in answers.given.items() if a != review.LATER}
     prompts.stage("Summary")
@@ -813,7 +814,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     selfupdate.add_arguments(commands)
 
-    from . import contribute, merge, packedit, packfiles, registry
+    from . import answers, contribute, merge, packedit, packfiles, registry
 
     packs = commands.add_parser(
         "pack",
@@ -823,6 +824,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     actions = registry.add_arguments(packs)
     contribute.add_arguments(actions)
+    answers.add_arguments(actions)
     packfiles.add_arguments(actions)
     packedit.add_arguments(actions)
     merge.add_arguments(actions)

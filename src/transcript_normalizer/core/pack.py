@@ -56,11 +56,16 @@ def nfc(s: str) -> str:
     return unicodedata.normalize("NFC", s)
 
 
-def _same(a: str, b: str) -> bool:
+def same_text(a: str, b: str) -> bool:
     """Whether two learned entries are the same text. Language-free on purpose:
     the learned layer has no language, so this is case and spacing only; the
     pack's language normalizes the entries when they are loaded (D-033)."""
-    return " ".join(nfc(a).casefold().split()) == " ".join(nfc(b).casefold().split())
+    return text_key(a) == text_key(b)
+
+
+def text_key(text: str) -> str:
+    """What two learned entries that are the same text have in common."""
+    return " ".join(nfc(text).casefold().split())
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,7 @@ class Learned:
         D-086: with a `context`, only in a run where those terms appear."""
         decided = decided or date.today().isoformat()
         existing = self.confirmed.get(term, ())
-        if any(_same(c.variant, variant) for c in existing):
+        if any(same_text(c.variant, variant) for c in existing):
             return self
         merged = dict(self.confirmed)
         merged[term] = existing + (Confirmation(nfc(variant), decided, tuple(context)),)
@@ -161,12 +166,12 @@ class Learned:
         """
         decided = decided or date.today().isoformat()
         existing = self.aliases.get(term, ())
-        if any(_same(a.alias, text) for a in existing):
+        if any(same_text(a.alias, text) for a in existing):
             return self
         merged = dict(self.aliases)
         merged[term] = existing + (LearnedAlias(nfc(text), decided),)
         confirmed = {
-            t: tuple(c for c in cs if not (t == term and _same(c.variant, text)))
+            t: tuple(c for c in cs if not (t == term and same_text(c.variant, text)))
             for t, cs in self.confirmed.items()
         }
         confirmed = {t: cs for t, cs in confirmed.items() if cs}
@@ -174,9 +179,22 @@ class Learned:
 
     def reject(self, text: str, term: str, decided: str | None = None) -> "Learned":
         decided = decided or date.today().isoformat()
-        if any(_same(r.text, text) and r.term == term for r in self.rejected):
+        if any(same_text(r.text, text) and r.term == term for r in self.rejected):
             return self
         return replace(self, rejected=self.rejected + (Rejection(nfc(text), term, decided),))
+
+    def forget(self, text: str, term: str) -> "Learned":
+        """D-108: whatever was answered about `text` for `term`, as if never asked."""
+        confirmed = {
+            t: tuple(c for c in cs if not (t == term and same_text(c.variant, text)))
+            for t, cs in self.confirmed.items()
+        }
+        return replace(
+            self,
+            confirmed={t: cs for t, cs in confirmed.items() if cs},
+            aliases=_without(self.aliases, term, text),
+            rejected=tuple(r for r in self.rejected if not (r.term == term and same_text(r.text, text))),
+        )
 
     def to_yaml(self) -> str:
         data = {
@@ -203,7 +221,7 @@ def _without(
     aliases: dict[str, tuple[LearnedAlias, ...]], term: str, text: str
 ) -> dict[str, tuple[LearnedAlias, ...]]:
     kept = {
-        t: tuple(a for a in entries if not (t == term and _same(a.alias, text)))
+        t: tuple(a for a in entries if not (t == term and same_text(a.alias, text)))
         for t, entries in aliases.items()
     }
     return {t: entries for t, entries in kept.items() if entries}
