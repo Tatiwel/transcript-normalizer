@@ -313,13 +313,13 @@ def find_annotations(
                 plurals[t.term] = plural
 
     def in_its_number(folded_span: str, term: str) -> str:
-        """The term, or its plural when the garble is a plural and nearer to it."""
+        """The term, or its plural when the garble is one: nearer to the plural,
+        and its own singular is still a garble of the term."""
         plural = plurals.get(term)
-        if plural and language.inflections(folded_span) and (
-            _score(folded_span, norm(plural)) > _score(folded_span, norm(term))
-        ):
-            return plural
-        return term
+        if plural is None or _score(folded_span, norm(plural)) <= _score(folded_span, norm(term)):
+            return term
+        singulars = (_score(base, norm(term)) for base in language.inflections(folded_span))
+        return plural if max(singulars, default=0) >= APPLY_THRESHOLD else term
 
     # D-086: (term, folded form) -> (context, unless_near), for the forms that
     # declare a context; and, per annotation index, (first token, condition).
