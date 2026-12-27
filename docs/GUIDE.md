@@ -4,7 +4,7 @@ For three readers at once: you want cleaner transcripts and nothing else; you st
 
 **Start here** (section 2 has the details):
 - *I just want to use it:* download the program for your system from [Releases](https://github.com/Tatiwel/transcript-normalizer/releases) and double-click it.
-- *I use Python:* `pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.7"`.
+- *I use Python:* `pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.8"`.
 - *I want to contribute:* `git clone https://github.com/Tatiwel/transcript-normalizer`, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## 1. What it does, and what it does not
@@ -20,7 +20,7 @@ It never changes what the speaker said; it fixes what the recognizer heard. That
 **I use Python.**
 
 ```
-pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.7"
+pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.8"
 ```
 
 It installs two commands that do the same thing: `transcript-normalizer` and its short name, `tn` (D-104). `tn update` says whether a newer release exists and what it changed; `tn upgrade` installs it the way this copy was installed (in a project that lists the tool as a dependency, it moves the project's pin and `uv.lock` to the new tag; the executable cannot replace itself and says where to download the new one).
@@ -182,7 +182,7 @@ Each line starts with its timestamp, written as a video player shows the time: `
 
 ## 5. Reviewing what the tool was unsure about
 
-Menu item 3, or `--review`, stops once at each form the tool was unsure about, in the order of the video: the first place the form occurs, with the caption line before it, the line with the form in «guillemets», the line after, the other times where the same form occurs, and, for a YouTube video, a link that opens it at that moment (another platform: its address and the time; a local file: the time only). Each form is asked once; its later occurrences take the same answer.
+Menu item 3, or `--review`, stops once at each form the tool was unsure about, in the order of the video: the first place the form occurs, with the caption line before it, the line with the form in «guillemets», the line after, the other times where the same form occurs, and, for a YouTube video, a link that opens it at that moment (another platform: its address and the time; a local file: the time only). Each form is asked once, whatever its case (`Klabim`, `klabim`); its later occurrences take the same answer.
 
 ```
 * 2 of 3  Klabim → Klabin
@@ -193,22 +193,22 @@ Menu item 3, or `--review`, stops once at each form the tool was unsure about, i
   watch: https://youtu.be/<video-id>?t=7
 Is «Klabim» Klabin?
   Enter decides later; b ends the review here
-   1. Yes: this is Klabin (fix it from now on)
-   2. Yes, but only in this video
-   3. This is Klabin, said that way (recognise it, keep the text)
-   4. No: this is not Klabin
-   5. Decide later                                                  nothing is saved for it
+   1. Yes, in every video           «Klabim» is never another word
+   2. Yes, but only in this video   «Klabim» can also be another word
+   3. It is Klabin, said that way   keep the text as it is
+   4. No: this is not Klabin        never asked again, in any video
+   5. Decide later                  nothing is saved; asked again next time
    b. <- Back
   enter alone: Decide later
 ```
 
-The choices:
+The question to ask yourself is whether the form, written that way, could be another word in another video. `Klabim` could not: yes, in every video. `emitida`, where the speaker said EBITDA, could: yes, but only in this video (D-106). The choices:
 
-- **Yes: this is Klabin (fix it from now on).** The recognizer misheard the term; it is corrected in every video from now on.
-- **Yes, but only in this video.** Corrected here, and nowhere else: kept in `runs/<id>/local-decisions.yaml`, applied whenever this run is normalized, never added to your learned layer and never part of a contribution (D-073).
-- **This is Klabin, said that way (recognise it, keep the text).** A ticker, a plural, a nickname: the speaker's own words, recognized and left as said (D-020).
+- **Yes, in every video.** The recognizer misheard the term; it is corrected in every video from now on.
+- **Yes, but only in this video.** Corrected here, and asked again in the next video that has it: kept in `runs/<id>/local-decisions.yaml`, applied whenever this run is normalized, never added to your learned layer and never part of a contribution (D-073).
+- **It is Klabin, said that way.** A ticker, a plural, a nickname: the speaker's own words, recognized and left as said (D-020).
 - **No: this is not Klabin.** Rejected, and never proposed again. This is the only way anything is rejected.
-- **Decide later.** The default: Enter takes it. Nothing is saved for that form, and it comes back next time. If you have to think more than two seconds, take it; a wrong answer is remembered.
+- **Decide later.** The default: Enter takes it. Nothing is saved for that form, and it comes back next time. If you have to think more than two seconds, take it; a wrong answer is remembered until you take it back.
 
 `b` (or Esc) ends the review there; what is left stays for later. Nothing is written while you answer. At the end a summary says what would be kept, and only a yes saves it (D-072); "n" discards every answer of that review:
 
@@ -221,6 +221,8 @@ Save these answers? [Y/n]
 ```
 
 Saved answers go to `packs/<pack-name>.learned.yaml`, your personal layer, never into the pack (D-013), and take effect the next time a video is normalized. If the pack later drops a term your layer has entries for, `normalize` says so: they stay in the file, unused, until the term is back in a pack of your own (`pack copy`, then `pack add-term`) (D-100).
+
+**Taking an answer back.** Packs → Undo an answer lists what you answered, newest first, and removes what you choose, as if it had never been asked; then normalize the run again (D-108). On the command line, `pack forget` lists the answers and `pack forget emitida` takes one back.
 
 `--confirm` asks one form at a time, grouped by term, and saves after each answer (D-037): `y` (it is the term), `o` (it is, but only in this video), `n` (it is not), `l` (it is, said that way), `s` (skip), `a` or `r` (yes or no to the rest of this term's forms):
 
@@ -329,7 +331,7 @@ transcript-normalizer pack edit-term biomed-ptbr metformina --add-variant "met f
 transcript-normalizer pack show biomed-ptbr --search metf
 ```
 
-**Words that are only an error near other words.** Some of the recognizer's mistakes are also ordinary words: `Ox` is OPEX in a video about a company's spending, and the Northeastern `oxe` anywhere else. Such a form can be added with a context, the pack terms that show which meaning is meant: Add a term and Edit a term ask, after each variant, "Is '<form>' also an ordinary word? If so, pick the pack terms that appear in a video when it means <term>", and on the command line `pack add-term financas-ptbr OPEX --variant Ox --context CAPEX`. The form is then corrected only in a video where one of those terms appears at least twice; once, it is asked; never, it is left alone. `--unless-near <terms>` asks instead of correcting within 90 seconds of other terms. In the review, after "Yes, but only in this video", the same can be saved for every video: pick the terms of this run that mark its meaning, or press Enter to keep it for this video only (D-086).
+**Words that are only an error near other words.** Some of the recognizer's mistakes are also ordinary words: `Ox` is OPEX in a video about a company's spending, and the Northeastern `oxe` anywhere else. Such a form can be added with a context, the pack terms that show which meaning is meant: Add a term and Edit a term ask, after each variant, "Is '<form>' also an ordinary word? If so, pick the pack terms that appear in a video when it means <term>", and on the command line `pack add-term financas-ptbr OPEX --variant Ox --context CAPEX`. The form is then corrected only in a video where one of those terms appears at least twice; once, it is asked; never, it is left alone. `--unless-near <terms>` asks instead of correcting within 90 seconds of other terms (D-086).
 
 **When upstream releases a new version.** Your copy remembers what it was copied from (`based_on: financas-ptbr@0.3.7`) and how many changes you saved since (`local_edits`). When a newer version comes out, included in a new release of the program or in the packs repository, the menu says so in one line (it looks in the background, so it never makes you wait; the answer is kept for a day), Packs offers "Merge an update", Installed packs marks it `↑ merge available`, and `pack update` mentions it:
 
@@ -386,7 +388,7 @@ Only these lines are sent: the term, the form and your decision, never the trans
 Contribute these? [y/N]
 ```
 
-On a yes it writes `contributions/financas-ptbr-<date>.yaml` and opens a prefilled issue on the packs repository in your browser (or prints the link); you submit it there, and the pack's maintainers decide what goes in (D-056). The menu offers this after a review.
+On a yes it writes `contributions/financas-ptbr-<date>.yaml` and opens a prefilled issue on the packs repository in your browser (or prints the link); you submit it there, and the pack's maintainers decide what goes in (D-056). The menu offers this after a review. What an earlier contribution offered is left out, read from the files in `contributions/`; `--all` offers it again, for an issue you never submitted (D-107).
 
 A whole pack, yours for a new field or an included one you have improved, is proposed with `pack propose --whole <name>` (menu: Packs → Contribute a pack). For a copy (a pack with `based_on`), it proposes only what you changed since its base, titled "financas-ptbr: 3 additions from <you>". For a pack of your own, it shows the pack's field, classes, number of terms and five of them, and asks; on a yes it writes `contributions/<name>-<version>.yaml` and opens an issue titled "New pack: <name>", or "Update: <name>" when the repository has that pack, with the file in its body, collapsed (or, for a long pack, a note to attach the file). Nothing leaves your computer until you submit the issue yourself (D-067). `pack export <name>` writes the same file anywhere, to share it another way.
 
