@@ -78,6 +78,8 @@ def run_forget(args: argparse.Namespace) -> int:
     found = answers(pack_path)
     if args.run_id:
         found = [a for a in found if a.run is not None and a.run.name == args.run_id]
+    if args.every_video:
+        found = [a for a in found if a.run is None]
     if args.form is None:
         if not found:
             print("no answers to take back")
@@ -92,7 +94,7 @@ def run_forget(args: argparse.Namespace) -> int:
         print(f"no answer about {args.form!r}; `pack forget` alone lists them", file=sys.stderr)
         return 1
     if len(chosen) > 1:
-        print(f"{len(chosen)} answers about {args.form!r}; say which with --term or --run:", file=sys.stderr)
+        print(f"{len(chosen)} answers about {args.form!r}; say which with --term, --run or --every-video:", file=sys.stderr)
         for answer in chosen:
             print(f"  {answer.said}  ({answer.where})", file=sys.stderr)
         return 1
@@ -110,6 +112,8 @@ def add_arguments(commands) -> None:
     )
     forgetting.add_argument("form", nargs="?", help="the form you answered about, e.g. emitida")
     forgetting.add_argument("--term", help="the term, when the form was answered for more than one")
-    forgetting.add_argument("--run", dest="run_id", metavar="ID", help="only what was decided for this run")
+    scope = forgetting.add_mutually_exclusive_group()
+    scope.add_argument("--run", dest="run_id", metavar="ID", help="only what was decided for this run")
+    scope.add_argument("--every-video", action="store_true", help="only what was decided for every video")
     forgetting.add_argument("--pack", metavar="NAME", help="the pack. default: the default pack")
     forgetting.set_defaults(run=run_forget)

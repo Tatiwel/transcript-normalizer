@@ -80,10 +80,25 @@ def test_a_local_answer_is_taken_back_from_its_run(home):
 def test_a_form_with_two_answers_needs_which(home, capsys):
     save_learned(learned(home).reject("emitida", "OPEX"), home / "packs" / "financas-ptbr.learned.yaml")
     assert main(["pack", "forget", "emitida"]) == 1
-    assert "say which with --term or --run" in capsys.readouterr().err
+    assert "say which with --term, --run or --every-video" in capsys.readouterr().err
     assert len(learned(home).rejected) == 2
     assert main(["pack", "forget", "emitida", "--term", "ebitda"]) == 0
     assert [r.term for r in learned(home).rejected] == ["OPEX"]
+
+
+def test_one_answer_for_every_video_and_one_for_a_run(home, capsys):
+    run = home / "runs" / "aula"
+    review.write_local(run, [("Klabin", "clabinha")])
+    assert main(["pack", "forget", "clabinha", "--term", "Klabin"]) == 1
+    assert main(["pack", "forget", "clabinha", "--every-video"]) == 0
+    assert not learned(home).confirmed and ("Klabin", "clabinha") in review.read_local(run)
+
+
+def test_the_menu_finds_the_answers_for_the_default_pack_not_installed(home):
+    from transcript_normalizer import interactive
+
+    (home / "packs" / "financas-ptbr.yaml").unlink()
+    assert list(interactive.packs_answered()) == ["financas-ptbr"]
 
 
 def test_an_unknown_form_or_pack_changes_nothing(home, capsys):

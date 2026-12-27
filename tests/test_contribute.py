@@ -162,4 +162,5 @@ def test_other_files_in_contributions_are_not_offers(tmp_path, monkeypatch):
     (folder / "financas-ptbr-0.4.1.yaml").write_text("version: 0.4.1\nterms: []\n", encoding="utf-8")
     (folder / "financas-ptbr-0.4.1-diff.yaml").write_text("pack: financas-ptbr\nadded: []\n", encoding="utf-8")
     (folder / "financas-ptbr-broken.yaml").write_text("a: [", encoding="utf-8")
+    (folder / "financas-ptbr-cut.yaml").write_bytes(b"pack: financas-ptbr\nentries: \xc3")
     assert len(contribute.new_items(BUNDLED)) == 3

@@ -1131,7 +1131,7 @@ The tool cannot know whether an issue it opened was submitted. `pack propose --a
 
 "A wrong answer is remembered" was true, and the way back was to edit `packs/<pack>.learned.yaml` by hand. A "No" also wins over a later "only in this video", since a rejected form is never proposed, so a wrong "No" could not be fixed by answering again.
 
-`pack forget` lists the answers, those of the learned layer and each run's own (D-073), newest first; `pack forget <form>` removes one, as if it had never been asked, with `--term` or `--run <id>` when the form has more than one answer, which it refuses to guess. In the menu: Packs → Undo an answer, any number at once, offered only when there is an answer. Nothing else changes until the run is normalized again, which it says: then the form is found again and the review asks. What was already contributed is not withdrawn; a new answer is offered as new (D-107).
+`pack forget` lists the answers, those of the learned layer and each run's own (D-073), newest first; `pack forget <form>` removes one, as if it had never been asked, with `--term`, `--run <id>` or `--every-video` when the form has more than one answer, which it refuses to guess. In the menu: Packs → Undo an answer, any number at once, offered only when there is an answer. Nothing else changes until the run is normalized again, which it says: then the form is found again and the review asks. What was already contributed is not withdrawn; a new answer is offered as new (D-107).
 
 ## Open, not yet decided
 

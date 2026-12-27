@@ -94,7 +94,7 @@ def sections() -> list[tuple[str, list[tuple[str, str]]]]:
             ("pack merge <name>", "merge a newer upstream version into your copy, asking about each conflict; --dry-run, --yes-theirs, --yes-mine"),
             ("pack propose --whole <name>", "propose a whole pack to the packs repository: shows it, asks, then opens a prefilled issue"),
             ("pack propose [--pack <name>]", "contribute what your reviews taught the tool since the last time: shows it, asks, then opens a prefilled issue; --all includes what was offered before"),
-            ("pack forget [<form>]", "take back something you answered in a review; with no form, list the answers (--term, --run <id> when there is more than one)"),
+            ("pack forget [<form>]", "take back something you answered in a review; with no form, list the answers (--term, --run <id> or --every-video when there is more than one)"),
             ("help", "this help; `<command> --help` lists a command's options"),
         ]),
         ("MENU", [(f"{a.key}. {a.label}", a.help, a.command) for a in ACTIONS]),

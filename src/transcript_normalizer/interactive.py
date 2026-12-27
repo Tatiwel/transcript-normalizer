@@ -1641,10 +1641,12 @@ def merge_update() -> None:
 
 
 def packs_answered() -> dict[str, Path]:
-    """The installed packs with an answer to take back (D-108)."""
+    """The packs with an answer to take back (D-108): the installed ones, and
+    the default, which `normalize` uses without installing it."""
     from .answers import answers
 
-    return {name: path for name, path in installed_packs().items() if answers(path)}
+    packs = {default_pack().stem: default_pack(), **installed_packs()}
+    return {name: path for name, path in packs.items() if answers(path)}
 
 
 def undo_answer() -> None:
