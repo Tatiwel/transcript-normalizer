@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.8.8
+
+2026-12-27. A review that says what decides each answer and asks once (D-106), contributions with only what is new (D-107), and `pack forget` to take an answer back (D-108).
+
+- Each answer of the review says what decides it: "Yes, in every video" when the form is never another word, "Yes, but only in this video" when it can also be one (D-106).
+- "Only in this video" asks nothing more. A form that depends on other terms is written in Add a term, Edit a term or `pack add-term --context`, as before; contexts already learned still apply (D-106).
+- A form written in another case (`Clabinha`, `clabinha`) is one question, not two (D-106).
+- `pack propose`, and the menu after a review, offer only what an earlier contribution did not; `--all` offers everything. A second contribution on the same day no longer writes over the first one's file (D-107).
+- `pack forget [<form>]`, and Packs → Undo an answer, take back an answer given in a review, for every video or for one (D-108).
+
 ## 0.8.7
 
 2026-11-22. `tn`, with `tn update` and `tn upgrade` (D-104); a README that shows what the tool does, and English-only documentation (D-105).
