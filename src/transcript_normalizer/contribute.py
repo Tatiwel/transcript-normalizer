@@ -84,7 +84,7 @@ def offered_before(name: str) -> set[tuple]:
     for path in (base_dir() / CONTRIBUTIONS_DIR).glob(f"{name}-*.yaml"):
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
+        except (OSError, UnicodeError, yaml.YAMLError):
             continue
         if isinstance(data, dict) and data.get("pack") == name:
             out |= {
