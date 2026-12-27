@@ -152,7 +152,7 @@ def test_fetch_then_normalize_then_review_chained(tmp_path, monkeypatch, capsys)
     assert "applied, please confirm 1  (the tool was unsure; your answer is remembered)" in out
     assert f"result: {run / NORMALIZED_FILE}" in out
     assert "terms:" not in out
-    assert "The unsure ones are applied as guessed; the review corrects this text" in out
+    assert "Close guesses are in the text already" in out
     assert "Is «Klabine» Klabin?" in out and "will remember: Klabine → Klabin" in out
     assert [c.variant for c in learned(tmp_path).confirmed["Klabin"]] == ["Klabine"]
     assert "nothing left pending." in out

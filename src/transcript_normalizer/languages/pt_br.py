@@ -55,15 +55,16 @@ def inflections(word: str) -> set[str]:
 
 def plural(word: str) -> str:
     """D-110: the plural of a word as written, accents included. The word
-    itself when its plural is not one of `inflections`' (`barril`, `margem`)."""
-    if word.endswith("ão"):
+    itself when a rule does not say: `inflections` does not take the plural
+    back (`barril`, `margem`), or -ão has more than one (`órgãos`, `cães`)."""
+    accented = any(c in "áéíóúâêô" for c in word)
+    if word.endswith(("ção", "são", "lhão")) and not accented:
         return word[:-2] + "ões"
     if word.endswith("al"):
         return word[:-1] + "is"
     if word.endswith("el"):
-        accented = any(c in "áéíóúâêô" for c in word)
         return word[:-2] + ("eis" if accented else "éis")
-    if word.endswith(("l", "m", "s")):
+    if word.endswith(("ão", "l", "m", "s")):
         return word
     if word.endswith(("r", "z")):
         return word + "es"

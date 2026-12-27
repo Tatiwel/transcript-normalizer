@@ -601,7 +601,11 @@ def run_normalize(args: argparse.Namespace) -> int:
         if kept:  # D-109: the text says what was just answered
             again = load_pack(args.pack, learned_from=learned_at, allow_generic=args.allow_generic)
             annotations = annotate(transcript, again, out_dir)
-            write_outputs(args, transcript, annotations, again, out_dir, session.outcomes)
+            if fits(annotations) or args.force:
+                write_outputs(args, transcript, annotations, again, out_dir, session.outcomes)
+            else:  # as normalizing again would (D-054)
+                refuse_unfit(args, transcript, out_dir, len(fitting_terms(annotations)))
+                annotations, kept = [], False
         pending, count = write_pending(out_dir, transcript, annotations, session.outcomes)
         if session.interrupted:
             if args.review:
@@ -644,7 +648,8 @@ def write_outputs(
     normalized = out_dir / NORMALIZED_FILE
     normalized.write_text(render_normalized(transcript, annotations), encoding="utf-8")
     written.append(normalized)
-    written.append(keep_original(args.caption, out_dir))
+    # Once: a caption changed meanwhile is not the one these annotations read.
+    written.append(keep_original(args.caption, out_dir) if outcomes is None else out_dir / args.caption.name)
 
     # D-023: what needs a person goes under needs-review/.
     if args.corrections:

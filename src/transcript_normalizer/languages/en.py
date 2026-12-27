@@ -54,11 +54,18 @@ def inflections(word: str) -> set[str]:
     return {b for b in bases if len(b) > 1 and b != word}
 
 
+#: Words, and endings of words, whose plural is not made by the rules below.
+_IRREGULAR = ("child", "man", "person", "foot", "tooth", "goose", "mouse", "ox", "sheep", "fish", "series", "f", "fe")
+
+
 def plural(word: str) -> str:
-    """D-110: the plural of a word."""
+    """D-110: the plural of a word; the word itself when it is irregular or
+    ends in -s (`analysis`, `basis`)."""
+    if word.endswith(("s", *_IRREGULAR)):
+        return word
     if word.endswith("y") and word[-2:-1] not in "aeiou":
         return word[:-1] + "ies"
-    return word + ("es" if word.endswith(("s", "x", "z", "ch", "sh")) else "s")
+    return word + ("es" if word.endswith(("x", "z", "ch", "sh")) else "s")
 
 
 # ------------------------------------------------------------------ unit rules

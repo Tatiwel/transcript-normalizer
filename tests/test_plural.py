@@ -42,6 +42,8 @@ def test_a_name_an_acronym_and_a_plural_term_are_left_as_the_pack_has_them(line,
 @pytest.mark.parametrize("word, plural", [
     ("dividendo", "dividendos"), ("emissão", "emissões"), ("capital", "capitais"), ("papel", "papéis"),
     ("móvel", "móveis"), ("valor", "valores"), ("payout", "payouts"),
+    ("bilhão", "bilhões"), ("diluição", "diluições"),
+    ("órgão", "órgão"), ("irmão", "irmão"), ("bênção", "bênção"), ("cão", "cão"),  # -ão has more than one plural
     ("barril", "barril"), ("margem", "margem"), ("debêntures", "debêntures"),  # not one of `inflections`
 ])
 def test_pt_br_plurals_are_recognized_back(word, plural):
@@ -53,6 +55,17 @@ def test_pt_br_plurals_are_recognized_back(word, plural):
 @pytest.mark.parametrize("word, plural", [("bond", "bonds"), ("equity", "equities"), ("tax", "taxes"), ("key", "keys")])
 def test_english_plurals(word, plural):
     assert en.plural(word) == plural and word in en.inflections(plural)
+
+
+@pytest.mark.parametrize("word", ["child", "analysis", "shareholdersman", "half", "series"])
+def test_an_irregular_english_word_is_left_alone(word):
+    assert en.plural(word) == word
+
+
+def test_a_garble_that_only_ends_in_s_is_not_a_plural():
+    # Without its -s it is not a guess at the term any more.
+    learned = Learned().confirm("valuation", "valuejos")
+    assert corrected("fazer o valuejos da empresa", learned) == [("valuejos", "valuation", "valuation")]
 
 
 def test_a_language_without_plurals_corrects_to_the_term():

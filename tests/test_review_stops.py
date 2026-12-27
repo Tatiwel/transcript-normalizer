@@ -183,6 +183,32 @@ def test_discarded_answers_leave_the_text_as_it_was(tmp_path, monkeypatch, capsy
     assert "your answers are in" not in capsys.readouterr().out
 
 
+def test_a_caption_changed_during_the_review_is_not_kept_instead(tmp_path, monkeypatch):
+    source = tmp_path / "aula.txt"
+    source.write_text("0:01 Klabin, EBITDA, payout\n0:07 e a Klabim subiu depois\n", encoding="utf-8")
+    out = tmp_path / "out"
+    ask = review.ask_stops
+
+    def meanwhile(*args):
+        source.write_text("0:01 outra coisa\n", encoding="utf-8")
+        return ask(*args)
+
+    monkeypatch.setattr(review, "ask_stops", meanwhile)
+    reviewed(tmp_path, monkeypatch, [NO, "y"], source, "--out", str(out))
+    assert "Klabim" in (out / "aula.txt").read_text(encoding="utf-8")
+    assert "Klabim" in (out / NORMALIZED_FILE).read_text(encoding="utf-8")
+
+
+def test_answers_that_leave_the_pack_unfit_say_so_as_normalizing_again_would(tmp_path, monkeypatch, capsys):
+    fit = iter([True, False])
+    monkeypatch.setattr(cli, "fits", lambda annotations: next(fit))
+    reviewed(tmp_path, monkeypatch, [YES, "", "", "y"])
+    out = capsys.readouterr().out
+    assert "does not seem to fit" in out and "your answers are in" not in out
+    assert "Klabine" in (run_of(tmp_path) / NORMALIZED_FILE).read_text(encoding="utf-8")
+    assert layer(tmp_path).confirmed
+
+
 def test_confirm_writes_its_answers_too(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.stdin", io.StringIO("r\n"))
