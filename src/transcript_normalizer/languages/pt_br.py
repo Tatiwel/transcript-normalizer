@@ -53,6 +53,23 @@ def inflections(word: str) -> set[str]:
     return {b for b in bases if b and b != word}
 
 
+def plural(word: str) -> str:
+    """D-110: the plural of a word as written, accents included. The word
+    itself when its plural is not one of `inflections`' (`barril`, `margem`)."""
+    if word.endswith("ão"):
+        return word[:-2] + "ões"
+    if word.endswith("al"):
+        return word[:-1] + "is"
+    if word.endswith("el"):
+        accented = any(c in "áéíóúâêô" for c in word)
+        return word[:-2] + ("eis" if accented else "éis")
+    if word.endswith(("l", "m", "s")):
+        return word
+    if word.endswith(("r", "z")):
+        return word + "es"
+    return word + "s"
+
+
 # ------------------------------------------------------------------ unit rules
 
 #: D-006. The words `number + unit` owns: after a number they are `bi`.

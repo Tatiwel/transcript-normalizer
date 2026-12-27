@@ -301,6 +301,26 @@ def find_annotations(
         own = set(norm(term).split()) | set(candidate.split())
         return any(w in common_words and w not in own for w in folded_span.split())
 
+    # D-110: a term's plural, for a garbled plural to be corrected to. Only a
+    # word the language can pluralize and would recognize again (D-031a), and
+    # never a name or an acronym, which a pack writes with a capital.
+    plurals: dict[str, str] = {}
+    pluralize = getattr(language, "plural", None)
+    for t in pack.terms if pluralize else ():
+        if t.term.islower() and " " not in t.term and not t.exact:
+            plural = pluralize(t.term)
+            if norm(t.term) in language.inflections(norm(plural)):
+                plurals[t.term] = plural
+
+    def in_its_number(folded_span: str, term: str) -> str:
+        """The term, or its plural when the garble is a plural and nearer to it."""
+        plural = plurals.get(term)
+        if plural and language.inflections(folded_span) and (
+            _score(folded_span, norm(plural)) > _score(folded_span, norm(term))
+        ):
+            return plural
+        return term
+
     # D-086: (term, folded form) -> (context, unless_near), for the forms that
     # declare a context; and, per annotation index, (first token, condition).
     conditions = {(c.term, c.folded): (c.context, c.unless_near) for c in candidates if c.context}
@@ -488,7 +508,7 @@ def find_annotations(
                 start=window[0].start,
                 end=window[-1].end,
                 original=original,
-                replacement=term,
+                replacement=in_its_number(folded_span, term),
                 term=term,
                 rule=rule,
                 band=band_for(rule, score, from_variant=origin == "variant"),

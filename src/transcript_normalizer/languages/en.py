@@ -54,6 +54,13 @@ def inflections(word: str) -> set[str]:
     return {b for b in bases if len(b) > 1 and b != word}
 
 
+def plural(word: str) -> str:
+    """D-110: the plural of a word."""
+    if word.endswith("y") and word[-2:-1] not in "aeiou":
+        return word[:-1] + "ies"
+    return word + ("es" if word.endswith(("s", "x", "z", "ch", "sh")) else "s")
+
+
 # ------------------------------------------------------------------ unit rules
 
 #: D-006, English: after a number, `bn` and `B` are billion, `mn` and `M`

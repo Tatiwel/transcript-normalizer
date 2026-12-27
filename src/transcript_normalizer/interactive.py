@@ -716,7 +716,7 @@ def normalize_run(
     if not count:
         say(mark("Nothing to confirm. Done.", "ok"))
     else:
-        say(mark("The result is usable as it is; reviewing only makes the next run better.", "hint"))
+        say(mark("The unsure ones are applied as guessed; the review corrects this text and teaches the next ones.", "hint"))
         if prompts.confirm(f"Next: review the {count} uncertain one(s) now?", default=True):
             review_run(run, caption, pack, chained=True, followups=followups)
             return None

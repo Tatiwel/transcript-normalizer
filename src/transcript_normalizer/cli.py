@@ -574,13 +574,70 @@ def run_normalize(args: argparse.Namespace) -> int:
     out_dir = run_dir(args.caption, args.out, transcript.header_field("URL"))
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # D-073: what the review decided for this run only.
-    annotations = apply_local(resolve_overlaps(find_annotations(transcript, pack)), read_local(out_dir))
+    annotations = annotate(transcript, pack, out_dir)
 
     # D-054: a pack that names fewer than three of its terms here does not fit.
     if not fits(annotations) and not args.force:
         return refuse_unfit(args, transcript, out_dir, len(fitting_terms(annotations)))
 
+    text = write_outputs(args, transcript, annotations, pack, out_dir)
+    if args.summary:
+        print_summary(annotations, out_dir / NORMALIZED_FILE)
+    elif not args.quiet:
+        print(text, end="")
+
+    if args.confirm or args.review:
+        # D-013 and D-017: the learned layer under packs/, never pack.yaml.
+        # D-037: --confirm saves after every answer; D-072: --review saves
+        # once, after its summary, or not at all.
+        ask_all = review_forms if args.review else confirm_loop
+        session = ask_all(
+            transcript, annotations, pack.learned, save=lambda learned: save_learned(learned, learned_at)
+        )
+        local = write_local(out_dir, session.local)  # D-073
+        if session.learned != pack.learned:
+            save_learned(session.learned, learned_at)
+        kept = bool(session.kept or session.local)
+        if kept:  # D-109: the text says what was just answered
+            again = load_pack(args.pack, learned_from=learned_at, allow_generic=args.allow_generic)
+            annotations = annotate(transcript, again, out_dir)
+            write_outputs(args, transcript, annotations, again, out_dir, session.outcomes)
+        pending, count = write_pending(out_dir, transcript, annotations, session.outcomes)
+        if session.interrupted:
+            if args.review:
+                print("\ninterrupted: nothing saved; run --review again to go on")
+            else:
+                print(
+                    f"\ninterrupted: {session.kept} answer(s) kept in {learned_at}; "
+                    "run --confirm again to go on from there"
+                )
+            return 130
+        if session.discarded:
+            return 0
+        if local is not None:
+            print(f"\nonly in this video: kept in {local}")
+        if session.learned != pack.learned:  # D-077: only when this session changed it
+            print(f"\nlearned layer written to {learned_at}")
+        if kept:
+            print(f"your answers are in {out_dir / NORMALIZED_FILE}")
+        if count:
+            print(f"{count} variant(s) still pending in {pending}")
+        else:
+            print("nothing left pending.")
+    return 0
+
+
+def annotate(transcript: Transcript, pack: Pack, out_dir: Path) -> list[Annotation]:
+    """What the pack finds in the run, with what was decided for this run only (D-073)."""
+    return apply_local(resolve_overlaps(find_annotations(transcript, pack)), read_local(out_dir))
+
+
+def write_outputs(
+    args: argparse.Namespace, transcript: Transcript, annotations: list[Annotation], pack: Pack, out_dir: Path,
+    outcomes: dict[tuple[str, str], str] | None = None,
+) -> str:
+    """Everything a run's annotations are written as; the report's text. Called
+    again after a review that kept something, with its `outcomes` (D-109)."""
     written = [write_json(annotations, out_dir / ANNOTATIONS_FILE)]
 
     # D-016: rendered views, plus the original kept beside them.
@@ -596,9 +653,8 @@ def run_normalize(args: argparse.Namespace) -> int:
                 transcript, annotations, pack, review_path(out_dir, CORRECTIONS_FILE)
             )
         )
-    # As things stand before any --confirm: everything in the medium band is
-    # pending and nothing has been asked. The loop below rewrites it.
-    pending, count = write_pending(out_dir, transcript, annotations)
+    # Before any review, everything in the medium band is pending, never asked.
+    pending, count = write_pending(out_dir, transcript, annotations, outcomes)
     if count:
         written.append(pending)
 
@@ -615,42 +671,7 @@ def run_normalize(args: argparse.Namespace) -> int:
     text = "\n".join(lines) + "\n"
 
     (out_dir / REPORT_FILE).write_text(text, encoding="utf-8")
-    if args.summary:
-        print_summary(annotations, normalized)
-    elif not args.quiet:
-        print(text, end="")
-
-
-    if args.confirm or args.review:
-        # D-013 and D-017: the learned layer under packs/, never pack.yaml.
-        # D-037: --confirm saves after every answer; D-072: --review saves
-        # once, after its summary, or not at all.
-        ask_all = review_forms if args.review else confirm_loop
-        session = ask_all(
-            transcript, annotations, pack.learned, save=lambda learned: save_learned(learned, learned_at)
-        )
-        local = write_local(out_dir, session.local)  # D-073
-        pending, count = write_pending(out_dir, transcript, annotations, session.outcomes)
-        if session.interrupted:
-            if args.review:
-                print("\ninterrupted: nothing saved; run --review again to go on")
-            else:
-                print(
-                    f"\ninterrupted: {session.kept} answer(s) kept in {learned_at}; "
-                    "run --confirm again to go on from there"
-                )
-            return 130
-        if session.discarded:
-            return 0
-        if local is not None:
-            print(f"\nonly in this video: kept in {local}; applied when this run is normalized")
-        if session.learned != pack.learned:  # D-077: only when this session changed it
-            print(f"\nlearned layer written to {save_learned(session.learned, learned_at)}")
-        if count:
-            print(f"{count} variant(s) still pending in {pending}")
-        else:
-            print("nothing left pending.")
-    return 0
+    return text
 
 
 def run_list(args: argparse.Namespace) -> int:
