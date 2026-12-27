@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.8.9
+
+2026-12-27. A review's answers are in `normalized.txt` as soon as they are saved (D-109), and a garbled plural is corrected to the plural (D-110).
+
+- After a review or `--confirm`, the run is written again with the answers: a form answered "No" is no longer corrected in `normalized.txt`. Before, it was until the run was normalized again. **Runs reviewed with an earlier version keep the guess: normalize them again.** `legenda.txt` is not touched (D-109).
+- "distribuir dividendas" becomes "distribuir dividendos", not "dividendo". For terms of one word written without a capital, in Portuguese and English (D-110).
+
 ## 0.8.8
 
 2026-12-27. A review that says what decides each answer and asks once (D-106), contributions with only what is new (D-107), and `pack forget` to take an answer back (D-108).

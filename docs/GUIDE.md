@@ -4,7 +4,7 @@ For three readers at once: you want cleaner transcripts and nothing else; you st
 
 **Start here** (section 2 has the details):
 - *I just want to use it:* download the program for your system from [Releases](https://github.com/Tatiwel/transcript-normalizer/releases) and double-click it.
-- *I use Python:* `pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.8"`.
+- *I use Python:* `pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.9"`.
 - *I want to contribute:* `git clone https://github.com/Tatiwel/transcript-normalizer`, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## 1. What it does, and what it does not
@@ -20,7 +20,7 @@ It never changes what the speaker said; it fixes what the recognizer heard. That
 **I use Python.**
 
 ```
-pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.8"
+pip install "transcript-normalizer[ingest] @ git+https://github.com/Tatiwel/transcript-normalizer@v0.8.9"
 ```
 
 It installs two commands that do the same thing: `transcript-normalizer` and its short name, `tn` (D-104). `tn update` says whether a newer release exists and what it changed; `tn upgrade` installs it the way this copy was installed (in a project that lists the tool as a dependency, it moves the project's pin and `uv.lock` to the new tag; the executable cannot replace itself and says where to download the new one).
@@ -220,7 +220,7 @@ left for later: 1
 Save these answers? [Y/n]
 ```
 
-Saved answers go to `packs/<pack-name>.learned.yaml`, your personal layer, never into the pack (D-013), and take effect the next time a video is normalized. If the pack later drops a term your layer has entries for, `normalize` says so: they stay in the file, unused, until the term is back in a pack of your own (`pack copy`, then `pack add-term`) (D-100).
+Saved answers go to `packs/<pack-name>.learned.yaml`, your personal layer, never into the pack (D-013), and this run is written again with them, so `normalized.txt` has what you answered (D-109). If the pack later drops a term your layer has entries for, `normalize` says so: they stay in the file, unused, until the term is back in a pack of your own (`pack copy`, then `pack add-term`) (D-100).
 
 **Taking an answer back.** Packs → Undo an answer lists what you answered, newest first, and removes what you choose, as if it had never been asked; then normalize the run again (D-108). On the command line, `pack forget` lists the answers and `pack forget emitida` takes one back.
 
