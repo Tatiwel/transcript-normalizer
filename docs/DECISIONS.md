@@ -1133,6 +1133,27 @@ The tool cannot know whether an issue it opened was submitted. `pack propose --a
 
 `pack forget` lists the answers, those of the learned layer and each run's own (D-073), newest first; `pack forget <form>` removes one, as if it had never been asked, with `--term`, `--run <id>` or `--every-video` when the form has more than one answer, which it refuses to guess. In the menu: Packs → Undo an answer, any number at once, offered only when there is an answer. Nothing else changes until the run is normalized again, which it says: then the form is found again and the review asks. What was already contributed is not withdrawn; a new answer is offered as new (D-107).
 
+## D-109 A review's answers reach the text at once (amends D-072)
+
+`normalize` writes `normalized.txt` and then asks. The answers went to the learned layer and to the run's own decisions, and the text stayed as it was guessed until the run was normalized again, which nothing said. After the owner's reviews of 2026-12-27, a form answered "No" was still corrected in the file: "justifica esse preço teto caro" where the speaker says "preço tão caro". The menu made it worse, saying "The result is usable as it is; reviewing only makes the next run better".
+
+A review or `--confirm` that kept an answer now writes the run again with it: `annotations.json`, `normalized.txt`, `report.txt` and `pending.txt`, the same as normalizing again would, and says so. A review discarded at the summary, or with every form left for later, writes nothing. `legenda.txt` is not touched, as before (D-091). `pack forget` (D-108) still leaves the text to the next normalize: it may concern every run.
+
+## D-110 A garbled plural is corrected to the plural
+
+A correction wrote the term as the pack has it, so "distribuir dividendas" became "distribuir dividendo". The word was fixed and what was said was changed, by a listed variant as well as by a guess.
+
+When a garble is a plural, the correction is the term's plural. All of these must hold:
+
+- the language module can write it: `plural(word)`, optional, in pt-BR and English;
+- the language takes it back to the term (D-031a's `inflections`), so the text normalized again is recognized as it is. pt-BR does not take back `margens` or `barris`, so those terms stay as the pack has them;
+- the garble itself looks like a plural to the language, and is nearer to the plural than to the term;
+- the term is one word, written without a capital. A name or an acronym is not pluralized: `CPFS` is CPFL and `MNAs` is M&A.
+
+Matching does not change, only what is written, so no fixture number moves: `scripts/measure.py` prints the same before and after. No fixture has a garbled plural of such a term, so the rule is held by tests, not by a measurement.
+
+Not covered: a term of several words (`preços tito` is still written preço teto), and the opposite, a singular corrected to a term the pack has in the plural (`debênture`, written debêntures), which is a missing alias in the pack.
+
 ## Open, not yet decided
 
 - Calibration of the two thresholds of D-011.

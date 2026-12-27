@@ -13,6 +13,9 @@ A language module is a plain Python module that provides:
 - `fold(text) -> str` (optional): `normalize` without D-084's number words,
   for a term that matches only exactly (D-090). A module that folds no
   numbers needs none: `normalize` is used.
+- `plural(word) -> str` (optional): the plural of a word as a pack writes it,
+  so a garbled plural is corrected to one (D-110). Used only when
+  `inflections` takes it back to the word.
 - `skeleton`: a function `text -> str` that keeps what a name sounds like and
   drops what a recognizer gets wrong (D-050), or `None`, which turns the
   phonetic source off for the language.

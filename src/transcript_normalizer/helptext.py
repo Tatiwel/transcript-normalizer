@@ -37,7 +37,7 @@ ACTIONS = (
            "then offers the review if anything is pending",
            f"{PROG} runs/<id>/legenda.txt --summary"),
     Action("3", "Review pending", "answer what the tool was unsure about",
-           "pick a run; the close guesses are already in normalized.txt, and the review can undo them; "
+           "pick a run; the close guesses are already in normalized.txt, and the review can undo them, in the text too; "
            "one stop per uncertain form, in the order of the video; Enter decides later, "
            "and a summary asks before anything is saved",
            f"{PROG} runs/<id>/legenda.txt --review"),

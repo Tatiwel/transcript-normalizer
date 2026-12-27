@@ -144,6 +144,53 @@ def test_confirm_and_pending_count_a_form_once_whatever_its_case(tmp_path, monke
     assert out.count("[y]es / [o]nly") == 1 and "1 variant(s) still pending" in out
 
 
+# ------------------------------------------------------------------ the answers reach the text (D-109)
+
+
+GUESSED = "e a Klabin subiu depois"  # Klabim, before anyone answered
+
+
+@pytest.mark.parametrize("answer, line", [
+    (YES, GUESSED), (LOCAL, GUESSED), (ALIAS, "e a Klabim subiu depois"), (NO, "e a Klabim subiu depois"),
+])
+def test_the_text_has_the_answer_as_soon_as_it_is_saved(tmp_path, monkeypatch, capsys, answer, line):
+    reviewed(tmp_path, monkeypatch, ["", answer, "", "y"])
+    run = run_of(tmp_path)
+    assert line in (run / NORMALIZED_FILE).read_text(encoding="utf-8")
+    assert f"your answers are in {run / NORMALIZED_FILE}" in capsys.readouterr().out
+    # What is written is what normalizing again would write, pending aside.
+    files = [NORMALIZED_FILE, ANNOTATIONS_FILE, "report.txt"]
+    after_review = [(run / f).read_text(encoding="utf-8") for f in files]
+    cli.main(["normalize", str(run / CAPTION_FILE), "--quiet"])
+    again = [(run / f).read_text(encoding="utf-8") for f in files]
+    assert after_review[:2] == again[:2]
+    assert after_review[2].split("\n", 1)[1] == again[2].split("\n", 1)[1]
+
+
+def test_later_stays_skipped_and_the_caption_is_never_touched(tmp_path, monkeypatch):
+    reviewed(tmp_path, monkeypatch, ["", "", ""])
+    run = run_of(tmp_path)
+    caption = (run / CAPTION_FILE).read_bytes()
+    reviewed(tmp_path, monkeypatch, [NO, "", "", "y"], run / CAPTION_FILE)
+    assert (run / CAPTION_FILE).read_bytes() == caption
+    pending = (run / "needs-review" / "pending.txt").read_text(encoding="utf-8")
+    assert "Klabine" not in pending.split("Klabim")[0].split("(")[0] and pending.count("[skipped]") == 2
+
+
+def test_discarded_answers_leave_the_text_as_it_was(tmp_path, monkeypatch, capsys):
+    reviewed(tmp_path, monkeypatch, ["", NO, "", "n"])
+    assert GUESSED in (run_of(tmp_path) / NORMALIZED_FILE).read_text(encoding="utf-8")
+    assert "your answers are in" not in capsys.readouterr().out
+
+
+def test_confirm_writes_its_answers_too(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin", io.StringIO("r\n"))
+    cli.main(["normalize", str(DATA / "review.vtt"), "--confirm", "--quiet"])
+    text = (run_of(tmp_path) / NORMALIZED_FILE).read_text(encoding="utf-8")
+    assert all(form in text for form in TIMELINE)
+
+
 # ------------------------------------------------------------------ the order and the repeats
 
 
