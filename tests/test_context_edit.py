@@ -148,25 +148,20 @@ def test_menu_enter_skips_the_context(med, home, monkeypatch, capsys):  # noqa: 
 # ------------------------------------------------------------------ the review
 
 
-def test_only_in_this_video_can_be_saved_with_a_context(tmp_path, monkeypatch, capsys):
-    # Klabine: only in this video, then `a`, the first of the run's terms; the rest later.
-    reviewed(tmp_path, monkeypatch, [LOCAL, "a", "", "", "y"])
-    out = capsys.readouterr().out
-    assert "Save it for every video, but only when one of these terms appears?" in out
-    offered = out.split("Save it for every video")[1].split("\n")[1:]
-    first = next(line.split("[ ] ")[1].strip() for line in offered if "[ ] " in line)
-    assert f"will remember: Klabine → Klabin (only with {first})" in out
-    confirmed = layer(tmp_path).confirmed["Klabin"]
-    assert [(c.variant, c.context) for c in confirmed] == [("Klabine", (first,))]
-    assert not review.local_path(tmp_path / "runs" / "review").exists()
-    saved = yaml.safe_load((tmp_path / "packs" / "financas-ptbr.learned.yaml").read_text(encoding="utf-8"))
-    assert saved["confirmed"]["Klabin"][0]["context"] == [first]
-
-
-def test_enter_keeps_it_for_this_video_only(tmp_path, monkeypatch, capsys):
-    reviewed(tmp_path, monkeypatch, [LOCAL, "", "", "", "y"])
+def test_only_in_this_video_asks_nothing_more(tmp_path, monkeypatch, capsys):
+    """D-106: the context is written in the pack's editor, not asked in the review."""
+    reviewed(tmp_path, monkeypatch, [LOCAL, "", "", "y"])
+    assert "only when one of these terms appears" not in capsys.readouterr().out
     assert layer(tmp_path).is_empty()
     assert review.read_local(tmp_path / "runs" / "review") == [("Klabin", "Klabine")]
+
+
+def test_a_context_learned_before_still_conditions_the_form(tmp_path, monkeypatch):
+    learned = Learned().confirm("Klabin", "Klabine", "2026-10-17", context=("CAPEX",))
+    from transcript_normalizer.core.pack import save_learned
+
+    save_learned(learned, tmp_path / "packs" / "financas-ptbr.learned.yaml")
+    assert layer(tmp_path) == learned
 
 
 def test_a_variant_learned_with_a_context_is_proposed_with_it(tmp_path):

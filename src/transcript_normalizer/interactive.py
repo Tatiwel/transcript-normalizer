@@ -784,11 +784,11 @@ def review_run(
 
 def offer_contribution(pack: Path | None) -> None:
     """D-056: after a review that changed the learned layer (D-077), if the
-    layer has something the pack does not."""
-    from .contribute import items
+    layer has something the pack does not and that was not offered before (D-107)."""
+    from .contribute import new_items
 
     pack = pack or default_pack()
-    if not items(pack):
+    if not new_items(pack):
         return
     if prompts.confirm("Contribute what you taught the tool?", default=False):
         run_command(["pack", "propose", "--pack", pack.stem])
@@ -1640,6 +1640,37 @@ def merge_update() -> None:
         _merge_check.merged(picked)
 
 
+def packs_answered() -> dict[str, Path]:
+    """The installed packs with an answer to take back (D-108)."""
+    from .answers import answers
+
+    return {name: path for name, path in installed_packs().items() if answers(path)}
+
+
+def undo_answer() -> None:
+    """D-108: what the reviews were told, and any of it taken back."""
+    from .answers import answers, forget, report
+
+    found = packs_answered()
+    if not found:
+        return
+    name = next(iter(found)) if len(found) == 1 else prompts.select("The answers for which pack?", [
+        Option(name, pack_line(path), value=name) for name, path in found.items()
+    ])
+    if name is None:
+        return
+    given = answers(found[name])
+    picked = prompts.multi_select(
+        "Which answers do you take back?",
+        [Option(a.said, a.where, value=i) for i, a in enumerate(given)],
+        hint="newest first; Enter with none chosen changes nothing",
+    )
+    if picked:
+        chosen = [given[i] for i in picked]
+        forget(found[name], chosen)
+        report(chosen)
+
+
 #: How long "Get a pack" waits for the repository's index.
 GET_WAIT_SECONDS = 10
 
@@ -1647,7 +1678,7 @@ PACK_ACTIONS = {
     "installed": installed_table, "get": get_pack, "create": create_pack, "edit": edit_pack,
     "import": import_pack, "export": export_pack, "remove": remove_pack,
     "contribute": contribute_pack, "first": choose_first_pack, "merge": merge_update,
-    "update": update_packs,
+    "update": update_packs, "answers": undo_answer,
 }
 
 
@@ -1680,6 +1711,9 @@ def packs() -> None:
             or "installed packs not edited here, to their newest version",
             value="update",
         )] if registry_installed() else []
+        undo_option = [Option(
+            "Undo an answer", "take back something you told a review", value="answers",
+        )] if packs_answered() else []
         choice = prompts.select("What would you like to do with packs?", merge_option + [
             Option("Installed packs", "name, version, language, terms, size, source", value="installed"),
             Option("Get a pack", "included in the program, or from the packs repository", value="get"),
@@ -1689,7 +1723,7 @@ def packs() -> None:
             Option("Export a pack file", "as <name>-<version>.yaml, into a folder", value="export"),
             Option("Remove a pack", "an installed one, from packs/", value="remove"),
             Option("Contribute a pack", "propose it to the packs repository", value="contribute"),
-        ] + first_option + update_option)
+        ] + first_option + update_option + undo_option)
         if choice is None:
             return
         PACK_ACTIONS[choice]()

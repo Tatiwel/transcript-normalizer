@@ -71,7 +71,7 @@ def test_no_is_the_only_way_to_a_rejection(tmp_path, monkeypatch, answer):
 
 
 def test_the_summary_comes_before_anything_is_written(tmp_path, monkeypatch, capsys):
-    reviewed(tmp_path, monkeypatch, [YES, LOCAL, "", NO, "y"])  # "": keep it local (D-086)
+    reviewed(tmp_path, monkeypatch, [YES, LOCAL, NO, "y"])
     out = capsys.readouterr().out
     summary = out.split("Summary")[1]
     assert "will remember: Klabine → Klabin" in summary
@@ -85,7 +85,7 @@ def test_the_summary_comes_before_anything_is_written(tmp_path, monkeypatch, cap
 
 
 def test_no_to_the_summary_discards_every_answer(tmp_path, monkeypatch, capsys):
-    reviewed(tmp_path, monkeypatch, [YES, LOCAL, "", NO, "n"])
+    reviewed(tmp_path, monkeypatch, [YES, LOCAL, NO, "n"])
     out = capsys.readouterr().out
     assert "nothing saved: the 3 answer(s) of this review were discarded." in out
     assert not (tmp_path / "packs" / "financas-ptbr.learned.yaml").exists()
@@ -100,6 +100,48 @@ def test_back_ends_the_stops_and_still_asks_before_saving(tmp_path, monkeypatch,
     assert asked(out) == ["Klabine", "Klabim"]
     assert "left for later: 2" in out
     assert [c.variant for c in layer(tmp_path).confirmed["Klabin"]] == ["Klabine"]
+
+
+# ------------------------------------------------------------------ what decides an answer (D-106)
+
+
+def test_each_answer_says_what_decides_it(tmp_path, monkeypatch, capsys):
+    reviewed(tmp_path, monkeypatch, ["", "", ""])
+    first = capsys.readouterr().out.split("Is «Klabine» Klabin?")[1].split("2 of 3")[0]
+    assert re.search(r"1\. Yes, in every video +«Klabine» is never another word", first)
+    assert re.search(r"2\. Yes, but only in this video +«Klabine» can also be another word", first)
+    assert re.search(r"4\. No: this is not Klabin +never asked again, in any video", first)
+
+
+def cased(tmp_path):
+    caption = tmp_path / "cased.vtt"
+    cues = ["a Klabine caiu", "e a klabine subiu", "a KLABINE pagou dividendos", "o EBITDA da Taesa melhorou",
+            "o payout da Klabin"]
+    caption.write_text("WEBVTT\n\n" + "".join(
+        f"00:00:{2 * i + 1:02d}.000 --> 00:00:{2 * i + 3:02d}.000\n{text}\n\n" for i, text in enumerate(cues)
+    ), encoding="utf-8")
+    return caption
+
+
+@pytest.mark.parametrize("answer", [YES, LOCAL, NO])
+def test_a_form_in_another_case_is_the_same_question(tmp_path, monkeypatch, capsys, answer):
+    reviewed(tmp_path, monkeypatch, [answer, "y"], cased(tmp_path))
+    out = capsys.readouterr().out
+    assert asked(out) == ["Klabine"]
+    assert "3 occurrences in this video" in out and "nothing left pending." in out
+    run = run_of(tmp_path, "cased")
+    assert cli.main(["normalize", str(run / CAPTION_FILE), "--quiet"]) == 0
+    text = (run / NORMALIZED_FILE).read_text(encoding="utf-8")
+    assert ("labine" in text or "LABINE" in text) == (answer == NO)
+    assert not (run / "needs-review" / "pending.txt").exists()
+
+
+def test_confirm_and_pending_count_a_form_once_whatever_its_case(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin", io.StringIO("s\n"))
+    cli.main(["normalize", str(cased(tmp_path)), "--confirm", "--quiet"])
+    out = capsys.readouterr().out
+    assert out.count("[y]es / [o]nly") == 1 and "1 variant(s) still pending" in out
 
 
 # ------------------------------------------------------------------ the order and the repeats
@@ -169,7 +211,7 @@ def test_a_youtube_run_links_each_stop(tmp_path, monkeypatch, capsys):
 
 
 def test_only_in_this_video_applies_on_renormalize_and_is_never_learned(tmp_path, monkeypatch, capsys):
-    reviewed(tmp_path, monkeypatch, [LOCAL, "", "", "", "y"])
+    reviewed(tmp_path, monkeypatch, [LOCAL, "", "", "y"])
     run = run_of(tmp_path)
     assert review.read_local(run) == [("Klabin", "Klabine")]
     assert layer(tmp_path).is_empty()
@@ -284,7 +326,7 @@ def test_the_menu_defaults_to_the_original_and_list_says_dubbed(tmp_path, monkey
 def test_no_decision_number_in_help_or_any_command_help(capsys):
     assert cli.main(["help"]) == 0
     for argv in (["fetch"], ["normalize"], ["list"], ["pack"], ["pack", "merge"], ["pack", "create"],
-                 ["pack", "propose"], ["pack", "copy"], ["pack", "add-term"]):
+                 ["pack", "propose"], ["pack", "forget"], ["pack", "copy"], ["pack", "add-term"]):
         with pytest.raises(SystemExit):
             cli.main([*argv, "--help"])
     assert "D-0" not in capsys.readouterr().out
@@ -321,7 +363,7 @@ def test_no_decision_number_in_any_message_string():
 def test_only_local_answers_neither_announce_the_layer_nor_offer_to_contribute(tmp_path, monkeypatch, capsys):
     # fetch, normalize, review now: only in this video, later, later; save;
     # no term noticed; no folder.
-    lines = [*LINK, "", "1", "", LOCAL, "", "", "", "", "", "", "q"]
+    lines = [*LINK, "", "1", "", LOCAL, "", "", "", "", "", "q"]
     _, out, _ = menu(tmp_path, monkeypatch, capsys, lines, vtt="review.vtt")
     assert "only in this video: Klabine → Klabin" in out
     assert "learned layer written" not in out
